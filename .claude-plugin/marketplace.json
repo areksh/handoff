@@ -1,0 +1,11 @@
+{
+  "name": "handoff",
+  "owner": { "name": "arek", "email": "me@arek.sh" },
+  "plugins": [
+    {
+      "name": "handoff",
+      "source": "./",
+      "description": "Hand work to a new session with a prompt you review first, or copy the prompt to use in another tool"
+    }
+  ]
+}

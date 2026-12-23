@@ -1,0 +1,7 @@
+{
+  "name": "handoff",
+  "version": "1.0.0",
+  "description": "Hand work to a new session with a prompt you review first, or copy the prompt to use in another tool",
+  "author": { "name": "arek", "email": "me@arek.sh" },
+  "license": "MIT"
+}

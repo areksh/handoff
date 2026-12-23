@@ -8,7 +8,7 @@
     "./tui": "./tui.tsx"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.mts\" && claude plugin test"
   },
   "engines": {
     "node": ">=22.18"

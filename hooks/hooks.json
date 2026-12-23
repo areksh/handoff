@@ -1,0 +1,4 @@
+{
+  "description": "Adds /handoff and the choices shown when a draft is ready",
+  "modules": ["./register.ts"]
+}
