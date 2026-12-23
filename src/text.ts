@@ -118,8 +118,10 @@ export function splitInjected(text: string): { injected: string; text: string } 
 
 export function dropRequest(entries: Entry[]): Entry[] {
   const isRequest = (entry: Entry) => entry.kind === "system" && entry.text.split("\n").includes(REQUEST_MARK)
+  const isRunningDraft = (entry: Entry) => entry.kind === "tool" && /(^|__)handoff_draft$/.test(entry.name) && !entry.output
   const last = entries.findLastIndex(isRequest)
-  if (last < 0 || entries.slice(last).some((entry) => entry.kind === "user")) return entries
+  if (last < 0 || entries.slice(last).some((entry) => entry.kind === "user"))
+    return entries.filter((entry) => !isRunningDraft(entry))
   return entries.slice(0, last)
 }
 

@@ -168,3 +168,11 @@ test("the current handoff request is dropped", () => {
   const continued: Entry[] = [...before, request, { kind: "user", text: "carry on" }]
   assert.deepEqual(dropRequest(continued), continued)
 })
+
+test("the draft call itself is dropped when there was no request", () => {
+  const before: Entry[] = [{ kind: "user", text: "hand this off" }]
+  for (const name of ["handoff_draft", "mcp__handoff__handoff_draft"])
+    assert.deepEqual(dropRequest([...before, { kind: "tool", name, input: "{}", output: "" }]), before)
+  const answered: Entry[] = [...before, { kind: "tool", name: "handoff_draft", input: "{}", output: "ready" }]
+  assert.deepEqual(dropRequest(answered), answered)
+})
