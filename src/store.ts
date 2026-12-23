@@ -125,6 +125,20 @@ export async function estimateTokens(directory: string, prompt: string): Promise
   return Math.ceil(prompt.length / 4) + files.reduce((sum, file) => sum + Math.ceil(file.size / 4), 0)
 }
 
+const EXAMPLE = /\.(example|sample|template)$/i
+const SECRET_NAME =
+  /^(\.env(\..*)?|\.netrc|\.npmrc|\.credentials\.json|keystore\.properties|id_(rsa|dsa|ecdsa|ed25519)|.*\.(pem|key|p12|pfx|jks|keystore))$/i
+const SECRET_FOLDER = /(^|\/)(secrets|\.ssh|\.gnupg|\.aws)\//i
+
+/** Follows links, so a harmless name cannot hide where a file really is. */
+async function checkFile(directory: string, name: string): Promise<{ outside: boolean; secret: boolean }> {
+  const real = path.relative(await fs.realpath(directory), await fs.realpath(path.resolve(directory, name)))
+  const secret = [name, real].some(
+    (file) => SECRET_FOLDER.test(file) || (SECRET_NAME.test(path.basename(file)) && !EXAMPLE.test(file)),
+  )
+  return { outside: real === ".." || real.startsWith(`..${path.sep}`) || path.isAbsolute(real), secret }
+}
+
 export async function createDraft(o: {
   tool: Tool
   directory: string
@@ -138,6 +152,13 @@ export async function createDraft(o: {
   const readable = new Set(
     (await readableFiles(o.directory, wanted.filter((file) => file.read).map((file) => file.path))).map((f) => f.path),
   )
+  for (const name of [...readable]) {
+    const { outside, secret } = await checkFile(o.directory, name)
+    if (secret) {
+      readable.delete(name)
+      notices.push(`${name} may hold secrets, so it is only mentioned. Put @ in front of it to load it.`)
+    } else if (outside) notices.push(`${name} is outside the project and will be loaded.`)
+  }
   const files = wanted.map((file) => ({ ...file, read: file.read && readable.has(file.path) }))
 
   let conversation: string | undefined

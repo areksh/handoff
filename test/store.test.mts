@@ -40,6 +40,43 @@ const draft = (o: object = {}) =>
     ...o,
   })
 
+test("a file outside the project is loaded with a notice", async () => {
+  await fs.writeFile(path.join(root, "notes.md"), "notes")
+  await fs.symlink(path.join(root, "notes.md"), path.join(project, "link.md"))
+  const result = await draft({
+    files: [
+      { path: "../notes.md", description: "d", read: true },
+      { path: "link.md", description: "d", read: true },
+      { path: "src/a.ts", description: "d", read: true },
+    ],
+  })
+  assert.deepEqual(result.notices, [
+    `${path.join(root, "notes.md")} is outside the project and will be loaded.`,
+    "link.md is outside the project and will be loaded.",
+  ])
+  assert.match(result.prompt, /@.*notes\.md/)
+})
+
+test("a file that may hold secrets is only mentioned", async () => {
+  const names = [".env", ".env.local", "server.pem", "keystore.properties", "secrets/token.txt", "plain.txt"]
+  await fs.mkdir(path.join(project, "secrets"))
+  for (const name of names.slice(0, 5)) await fs.writeFile(path.join(project, name), "x")
+  await fs.symlink(path.join(project, ".env"), path.join(project, "plain.txt"))
+  const result = await draft({ files: names.map((name) => ({ path: name, description: "d", read: true })) })
+  assert.deepEqual(
+    result.notices,
+    names.map((name) => `${name} may hold secrets, so it is only mentioned. Put @ in front of it to load it.`),
+  )
+  assert.doesNotMatch(result.prompt, /@/)
+})
+
+test("an example environment file is loaded without a notice", async () => {
+  await fs.writeFile(path.join(project, ".env.example"), "x")
+  const result = await draft({ files: [{ path: ".env.example", description: "d", read: true }] })
+  assert.deepEqual(result.notices, [])
+  assert.match(result.prompt, /@\.env\.example/)
+})
+
 test("the instructions file is created quietly on first use", async () => {
   const request = await loadRequest("ship it")
   assert.equal(request.notice, undefined)

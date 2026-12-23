@@ -24,7 +24,7 @@ When the draft is ready you get three choices:
 
 To move a task to the other tool, choose Copy prompt and paste it there.
 
-**Files.** Under "Read first", `@src/foo.ts` loads the file's contents into the new session. Delete the `@` to only mention the file.
+**Files.** Under "Read first", `@src/foo.ts` loads the file's contents into the new session. Delete the `@` to only mention the file. The draft warns about files outside the project, and only mentions files that look like they hold secrets; add the `@` yourself to load one.
 
 ## Change the instructions
 
