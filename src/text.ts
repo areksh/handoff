@@ -90,7 +90,7 @@ export function buildPrompt(o: {
       ? `## Earlier conversation
 Saved at ${o.conversation}.
 Don't read it all. If something is missing, start with the index of user messages at the top,
-or search for "=== USER MESSAGE", and read only the part you need.`
+or search for lines matching "^=== USER MESSAGE", and read only the part you need.`
       : "",
   ]
     .filter(Boolean)

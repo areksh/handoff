@@ -1,13 +1,13 @@
 // Run with: claude plugin test
 import { expect, mock, test } from 'claude-code/testing'
 
-const BAND = {
+const BAND: any = {
   plugin: 'handoff',
   component: 'AbovePrompt',
   requestId: 'handoff',
   viewport: { columns: 100, rows: 30 },
   props: {},
-} as const
+}
 
 const DRAFT = { prompt: 'the prompt', promptPath: '/data/last-prompt.md', files: 2, tokens: 1200, notices: [] }
 
@@ -40,6 +40,7 @@ function engine(on: any, answers: Record<string, any> = {}) {
     return { value: undefined }
   })
   on('turn.complete', () => ({ text: '' }))
+  on('prompt.submit', ($: any, e: any) => ({ text: e.text }))
   return { seen, clock }
 }
 
@@ -107,4 +108,26 @@ test('with nothing to draw on, the prompt is in the tool result', async ($, on) 
 test('a subagent cannot draft a handoff', async ($, on) => {
   engine(on)
   expect((await call($, { agentId: 'a1' })).deny).toMatch(/main conversation/)
+})
+
+test('the choices close when the user carries on with something else', async ($, on) => {
+  const { seen } = engine(on)
+  await call($)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await $.prompt.submit({ text: 'done', origin: { kind: 'task-notification' }, wait: false } as any)
+  expect(await ui.find({ key: '1' })).toBeDefined()
+  await $.prompt.submit({ text: '1. also do this', origin: { kind: 'composer' }, wait: false } as any)
+  expect(await ui.find({ key: '1' })).toBeUndefined()
+  expect(seen.logs[0]).toMatch(/last-prompt\.md/)
+})
+
+test('a waiting new session is not tried in another conversation', async ($, on) => {
+  const { seen, clock } = engine(on, { status: 'busy', deny: true })
+  await call($)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await ui.press({ key: '1' })
+  seen.id = 'other'
+  await $.turn.complete({ turnId: 't', reason: 'answer', answer: '', durationMs: 0, isAborted: false })
+  await clock.advance(1000)
+  expect(seen.loads).toBe(1)
 })

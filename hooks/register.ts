@@ -10,6 +10,8 @@ type Ready = {
   waiting?: boolean
 }
 
+const USER_ORIGINS = ["composer", "bridge", "sdk", "unclassified"]
+
 let ready: Ready | undefined
 let starting = false
 
@@ -47,8 +49,8 @@ async function newSession($: any, draft: Ready) {
       const { skip } = await $.session.load({ messages: [] })
       if (skip) return show($, { ...draft, waiting: false, notices: [`The conversation was not cleared: ${skip}`] })
     } catch (error) {
-      const { state } = await $.session.info()
-      const waiting = state?.status === "busy" && !draft.waiting
+      const info = await $.session.info().catch(() => undefined)
+      const waiting = info?.state?.status === "busy" && !draft.waiting
       return show($, {
         ...draft,
         waiting,
@@ -58,11 +60,11 @@ async function newSession($: any, draft: Ready) {
       })
     }
     show($, undefined)
-    const { isFilled } = await $.prompt.fill({ text: draft.prompt })
-    if (isFilled) return
-    const { isCopied } = await $.ui.copy({ text: draft.prompt })
+    const filled = await $.prompt.fill({ text: draft.prompt }).catch(() => undefined)
+    if (filled?.isFilled) return
+    const copied = await $.ui.copy({ text: draft.prompt }).catch(() => undefined)
     $.ui.log(
-      isCopied
+      copied?.isCopied
         ? `The prompt box could not be filled, so the handoff prompt was copied. Paste it to continue.${saved(draft)}`
         : `The prompt box could not be filled.${saved(draft)}`,
     )
@@ -128,8 +130,20 @@ export function register(on: any) {
 
   on("turn.complete", async ($: any, e: any, next: any) => {
     const result = await next(e)
-    if (!e.agentId && ready?.waiting) $.clock.after(300, () => ready?.waiting && newSession($, ready))
+    if (!e.agentId && ready?.waiting)
+      $.clock.after(300, async () => {
+        if (ready?.waiting && ready.sessionID === (await $.session.id())) await newSession($, ready)
+      })
     return result
+  })
+
+  // A digit typed into an empty prompt box presses a choice, so an old draft must not stay on screen.
+  on("prompt.submit", async ($: any, e: any, next: any) => {
+    if (ready && USER_ORIGINS.includes(e.origin?.kind)) {
+      $.ui.log(`Handoff draft closed because the conversation moved on.${saved(ready)}`)
+      show($, undefined)
+    }
+    return next(e)
   })
 
   on("ui.render", { component: "AbovePrompt" }, async ($: any, e: any, next: any) => {

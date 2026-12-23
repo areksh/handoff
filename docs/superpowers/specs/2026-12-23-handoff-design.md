@@ -92,7 +92,7 @@ For reference:
 ## Earlier conversation
 Saved at /home/arek/.local/share/handoff/conversations/claude-<session id>.md.
 Don't read it all. If something is missing, start with the index of user messages at the top,
-or search for "=== USER MESSAGE", and read only the part you need.
+or search for lines matching "^=== USER MESSAGE", and read only the part you need.
 ```
 
 - `@` before a path means "load this file's contents". Deleting the `@` leaves it as a path only. This is the same in both tools. **(call)**

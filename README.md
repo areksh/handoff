@@ -18,7 +18,7 @@ When the draft is ready you get three choices:
 | **Copy prompt** | `2` | `ctrl+y` |
 | **Cancel** | `3` | `esc` |
 
-- In Claude Code the number keys work while the prompt box is empty. To get the old conversation back after New session, use `/resume`.
+- In Claude Code the number keys work while the prompt box is empty. Sending another message closes the choices. To get the old conversation back after New session, use `/resume`.
 - Claude Code's desktop app and VS Code offer Copy and Cancel only, because plugins can't clear the conversation there.
 - Where the choices can't be shown, such as `claude -p`, `opencode run`, or after switching to another OpenCode session, the prompt is given as text in the conversation. In `claude -p`, ask in your own words instead of using `/handoff`.
 
@@ -34,7 +34,7 @@ Edit `~/.config/handoff/prompt.md`. Both tools read it every time, so there is n
 
 ## Saved conversations
 
-Each draft saves the conversation to `~/.local/share/handoff/conversations/`, and the prompt tells the new session where it is. An index at the top lists your messages with their line numbers, and every message has a marker to search for, such as `=== USER MESSAGE 3 ===`.
+Each draft saves the conversation to `~/.local/share/handoff/conversations/`, and the prompt tells the new session where it is. An index at the top lists your messages with their line numbers, and every message starts with a marker line, such as `=== USER MESSAGE 3 ===`, that can be searched for with `^=== USER MESSAGE`.
 
 These files can contain anything seen in the session, including secrets. Only your user account can read them, and files not updated for 30 days are deleted the next time a conversation is saved. The latest prompt is kept in `~/.local/share/handoff/last-prompt.md`.
 

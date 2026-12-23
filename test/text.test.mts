@@ -77,7 +77,7 @@ For reference:
 ## Earlier conversation
 Saved at /data/claude-abc.md.
 Don't read it all. If something is missing, start with the index of user messages at the top,
-or search for "=== USER MESSAGE", and read only the part you need.`,
+or search for lines matching "^=== USER MESSAGE", and read only the part you need.`,
   )
 })
 
@@ -175,4 +175,16 @@ test("the draft call itself is dropped when there was no request", () => {
     assert.deepEqual(dropRequest([...before, { kind: "tool", name, input: "{}", output: "" }]), before)
   const answered: Entry[] = [...before, { kind: "tool", name: "handoff_draft", input: "{}", output: "ready" }]
   assert.deepEqual(dropRequest(answered), answered)
+})
+
+test("the search named in the prompt finds only the user's messages", () => {
+  const prompt = buildPrompt({ tool: "claude", directory, summary: "s", files: [], conversation: "/c.md" })
+  const search = prompt.match(/lines matching "([^"]+)"/)?.[1]
+  assert.ok(search)
+  const text = conversation([
+    { kind: "user", text: prompt },
+    { kind: "assistant", text: "See === USER MESSAGE 7 ===\n=== USER MESSAGE 8 ===" },
+    { kind: "user", text: "two" },
+  ])
+  assert.equal(text.split("\n").filter((line) => new RegExp(search).test(line)).length, 2)
 })

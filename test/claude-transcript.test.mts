@@ -155,3 +155,49 @@ test("history before a compaction is found when its parent row is missing", () =
   assert.deepEqual(texts(rows({ compactMetadata: { preservedSegment: { tailUuid: "3" } } })), ["early", "kept", "late"])
   assert.deepEqual(texts(rows({})), ["early", "undone", "late"])
 })
+
+test("messages typed while Claude was working are the user's", () => {
+  const queued = (uuid: string, parentUuid: string, attachment: object) => ({
+    type: "attachment",
+    uuid,
+    parentUuid,
+    attachment: { type: "queued_command", ...attachment },
+  })
+  const entries = claudeEntries(
+    jsonl([
+      user("1", null, "go"),
+      queued("2", "1", { commandMode: "prompt", origin: { kind: "human" }, prompt: "stop, not the API" }),
+      queued("3", "2", { commandMode: "prompt", origin: { kind: "human" }, prompt: [say("see"), { type: "image" }] }),
+      queued("4", "3", { commandMode: "prompt", origin: { kind: "peer" }, isMeta: true, prompt: "peer" }),
+      queued("5", "4", { commandMode: "task-notification", prompt: "done" }),
+      { type: "attachment", uuid: "6", parentUuid: "5", attachment: { type: "date", date: "today" } },
+    ]),
+  )
+  assert.deepEqual(entries, [
+    { kind: "user", text: "go" },
+    { kind: "user", text: "stop, not the API" },
+    { kind: "user", text: "see\n[image]" },
+    { kind: "system", text: "peer" },
+    { kind: "system", text: "done" },
+  ])
+})
+
+test("an answer on a side branch is still the user's", () => {
+  const entries = claudeEntries(
+    jsonl([
+      user("1", null, "go"),
+      assistant("2", "1", "m1", use("q", "AskUserQuestion", {})),
+      assistant("3", "2", "m1", use("t", "Read", {})),
+      result("4", "2", "q", "answered", { toolUseResult: { answers: { "Which?": "Blue" } } }),
+      result("5", "3", "t", "text"),
+      assistant("6", "5", "m2", say("done")),
+    ]),
+  )
+  assert.deepEqual(
+    entries.filter((entry) => entry.kind === "user"),
+    [
+      { kind: "user", text: "go" },
+      { kind: "user", text: "Which?\n\nBlue", answer: true },
+    ],
+  )
+})

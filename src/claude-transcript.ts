@@ -40,16 +40,17 @@ function activeRows(rows: any[]): Set<any> {
   return active
 }
 
-function userEntries(row: any): Entry[] {
-  const answers = row.toolUseResult?.answers
-  if (answers && typeof answers === "object")
-    return Object.entries(answers).map(([question, answer]) => ({
-      kind: "user",
-      text: `${question}\n\n${Array.isArray(answer) ? answer.join(", ") : answer}`,
-      answer: true,
-    }))
+function answerEntries(answers: unknown): Entry[] {
+  if (!answers || typeof answers !== "object") return []
+  return Object.entries(answers).map(([question, answer]) => ({
+    kind: "user",
+    text: `${question}\n\n${Array.isArray(answer) ? answer.join(", ") : answer}`,
+    answer: true,
+  }))
+}
 
-  const text = contentText(row.message?.content)
+function userEntries(row: { content: unknown; origin?: any; isMeta?: boolean; isCompactSummary?: boolean }): Entry[] {
+  const text = contentText(row.content)
   if (!text.trim()) return []
   const command = text.match(/^\s*<command-(?:name|message)>/) && text.match(/<command-name>([\s\S]*?)<\/command-name>/)
   if (command) {
@@ -76,16 +77,30 @@ export function claudeEntries(jsonl: string): Entry[] {
   const rows = parse(jsonl).filter((row) => row?.uuid && !row.isSidechain)
   const active = activeRows(rows)
   const outputs = new Map<string, string>()
+  const answers = new Map<string, Entry[]>()
   for (const row of rows) {
     if (row.type !== "user" || !Array.isArray(row.message?.content)) continue
     for (const block of row.message.content)
-      if (block?.type === "tool_result") outputs.set(block.tool_use_id, contentText(block.content))
+      if (block?.type === "tool_result") {
+        outputs.set(block.tool_use_id, contentText(block.content))
+        answers.set(block.tool_use_id, answerEntries(row.toolUseResult?.answers))
+      }
   }
 
   const entries: Entry[] = []
   for (const row of rows) {
     if (!active.has(row)) continue
-    if (row.type === "user") entries.push(...userEntries(row))
+    if (row.type === "user") entries.push(...userEntries({ ...row, content: row.message?.content }))
+    // Messages that arrived while Claude was working are stored as attachments.
+    const queued = row.type === "attachment" && row.attachment?.type === "queued_command" ? row.attachment : undefined
+    if (queued)
+      entries.push(
+        ...userEntries({
+          content: queued.prompt,
+          origin: queued.origin,
+          isMeta: queued.isMeta || queued.commandMode === "task-notification",
+        }),
+      )
     if (row.type !== "assistant" || !Array.isArray(row.message?.content)) continue
     for (const block of row.message.content) {
       if (block?.type === "text" && block.text.trim()) entries.push({ kind: "assistant", text: block.text })
@@ -96,6 +111,7 @@ export function claudeEntries(jsonl: string): Entry[] {
           input: JSON.stringify(block.input ?? {}),
           output: outputs.get(block.id) ?? "",
         })
+      if (block?.type === "tool_use") entries.push(...(answers.get(block.id) ?? []))
     }
   }
   return dropRequest(entries)
