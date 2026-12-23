@@ -28,6 +28,9 @@ export default {
     const stop = handoff.events.on("draft", async (event: any) => {
       const draft = event.data
       const options = { location: event.location }
+      // Needed even when another session is showing, so do it before deciding whether to open the dialog.
+      const saved = draft.compacted ? saveFullConversation(draft.sourceSessionID, event.location.directory) : undefined
+      saved?.catch(() => {})
       const route = context.ui.router.current()
       if (route.type !== "session" || route.sessionID !== draft.sourceSessionID) return
       const { claimed } = await handoff.claim({ draftID: draft.draftID }, options)
@@ -35,10 +38,9 @@ export default {
 
       let done = false
       const [notices, setNotices] = createSignal<string[]>(draft.notices)
-      if (draft.compacted)
-        saveFullConversation(draft.sourceSessionID, event.location.directory).catch(() =>
-          setNotices((all) => [...all, "The saved conversation only goes back to the last compaction."]),
-        )
+      saved?.catch(() =>
+        setNotices((all) => [...all, "The saved conversation only goes back to the last compaction."]),
+      )
 
       const Review = () => {
         const theme = context.theme.surface("dialog")
